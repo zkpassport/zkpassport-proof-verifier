@@ -16,7 +16,9 @@ API service that verifies ZKPassport proofs server-side, so that services which 
   `{ verified: false, error }` means the check could not run (for example the registry or an
   RPC was unreachable) and is not a verdict on the proof.
 - `POST /verify-oprf-auth` (alias `POST /oprf/verify`) — verifies the 5-proof OPRF auth bundle
-  for the OPRF nodes. Body: `{ blinded_unique_identifier, proofs }`.
+  for the OPRF nodes. Body: `{ blinded_unique_identifier, proofs }`. The bundle carries no
+  binding, so it is checked against the first registry of Ethereum, Aztec, Sepolia and Aztec
+  testnet that holds its certificate root at the face match's date.
 - `GET /health` — liveness.
 
 ## Usage

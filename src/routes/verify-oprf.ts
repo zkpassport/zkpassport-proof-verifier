@@ -1,13 +1,15 @@
 import type { FastifyInstance, RouteHandler } from "fastify"
-import type { ProofResult } from "@zkpassport/utils"
+import type { ProofResult, SupportedChain } from "@zkpassport/utils"
 import {
   getProofData,
   getNumberOfPublicInputs,
   getCommitmentInFromDisclosureProof,
+  getCurrentDateFromDisclosureProof,
 } from "@zkpassport/utils"
 import { VerificationTier, ZKPassport } from "@zkpassport/sdk"
 import { IGNORE_VALIDITY_SECONDS } from "../validity"
 import { verifyOprfAuthProof } from "../lib/oprf-auth-proof"
+import { findRegistryChain, getBundleCertificateRoot } from "../lib/registry-chain"
 
 interface VerifyOprfRequest {
   blinded_unique_identifier: string
@@ -119,6 +121,39 @@ export async function verifyOprfRoute(fastify: FastifyInstance) {
         })
       }
 
+      // The bundle carries no bind, so the registry that holds its certificate root checks it. The
+      // SDK checks roots as of the face match's date, so the lookup uses that date too.
+      let registryChain: SupportedChain | undefined
+      const certificateRoot = getBundleCertificateRoot(proofs)
+      if (certificateRoot) {
+        const rootTimestamp = Math.floor(
+          getCurrentDateFromDisclosureProof(facematchData).getTime() / 1000,
+        )
+        const { chain, checks } = await findRegistryChain(certificateRoot, rootTimestamp)
+        if (!chain) {
+          log.warn(
+            {
+              event: "verification_failed",
+              check: "registry_chain",
+              certificateRoot,
+              checks,
+              durationMs: Date.now() - startedAt,
+            },
+            "No registry accepts the certificate root",
+          )
+          // An OPRF node relays this as a WebSocket close reason, which holds 123 bytes
+          return reply.status(400).send({
+            verified: false,
+            error: `No registry accepts certificate root ${certificateRoot}`,
+          })
+        }
+        registryChain = chain
+        log.info(
+          { event: "registry_chain", chain },
+          "Picked the registry holding the certificate root",
+        )
+      }
+
       // The SDK verifies the identity proofs (commitment chain + cryptographic verification) and
       // rejects any proof it has no check for, so the oprf_auth proof is verified apart from it.
       log.info({ event: "sdk_verify_start" }, "Running ZKPassport SDK proof verification")
@@ -135,6 +170,7 @@ export async function verifyOprfRoute(fastify: FastifyInstance) {
         ],
         validity: isDevMode ? IGNORE_VALIDITY_SECONDS : undefined,
         verifierMode: "local",
+        config: registryChain ? { registryChain } : undefined,
       } as any)
 
       if (!verified) {
