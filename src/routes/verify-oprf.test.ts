@@ -219,6 +219,54 @@ describe("POST /oprf/verify", () => {
       mock.timers.reset()
     }
   })
+
+  it("checks a testnet-rooted bundle without devmode on the registry that holds its root", async () => {
+    // A request bound to a testnet chain reaches the production nodes, which call without devmode.
+    // The fixture is a mock passport with a regular face match, so the production checks still
+    // reject it, but not for its certificate root.
+    const facematch = fixture.proofs.find((p: { name?: string }) => p.name?.startsWith("facematch"))
+    const proofData = getProofData(facematch.proof, getNumberOfPublicInputs(facematch.name))
+    mock.timers.enable({ apis: ["Date"], now: getCurrentDateFromDisclosureProof(proofData) })
+
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/verify-oprf-auth",
+        payload: {
+          blinded_unique_identifier: fixture.blinded_unique_identifier,
+          proofs: fixture.proofs,
+        },
+      })
+
+      assert.equal(res.statusCode, 400)
+      const { error } = res.json()
+      assert.match(error, /^Proof verification failed: /)
+      assert.doesNotMatch(error, /sig_check_dsc|certificate registry root/)
+    } finally {
+      mock.timers.reset()
+    }
+  })
+
+  it("names the certificate root no registry accepts, within a WebSocket close reason", async () => {
+    const fixtureRoot = "072aff3903d44b6c047b184bb63d8204b9d060ea0a424eb6e84e6db172b1a822"
+    const unknownRoot = "1".padStart(64, "0")
+    const proofs = fixture.proofs.map((p: { name?: string; proof: string }) =>
+      p.name?.startsWith("sig_check_dsc")
+        ? { ...p, proof: p.proof.replace(fixtureRoot, unknownRoot) }
+        : p,
+    )
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/verify-oprf-auth",
+      payload: { blinded_unique_identifier: fixture.blinded_unique_identifier, proofs },
+    })
+
+    assert.equal(res.statusCode, 400)
+    const { error } = res.json()
+    assert.equal(error, `No registry accepts certificate root 0x${unknownRoot}`)
+    assert.ok(Buffer.byteLength(error) <= 123)
+  })
 })
 
 describe("GET /health", () => {
