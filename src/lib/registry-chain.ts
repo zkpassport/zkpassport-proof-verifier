@@ -81,3 +81,17 @@ export async function findRegistryChain(
   }
   return { chain: undefined, checks }
 }
+
+/**
+ * The error for a certificate root no registry accepted. The root is only called unknown when every
+ * registry answered: a failed lookup means it may be on a registry that couldn't be read.
+ */
+export function unresolvedRegistryChainError(
+  certificateRoot: string,
+  checks: readonly RegistryChainCheck[],
+): string {
+  if (checks.some((check) => check.result === "error")) {
+    return `Could not read every registry for certificate root ${certificateRoot}`
+  }
+  return `No registry accepts certificate root ${certificateRoot}`
+}

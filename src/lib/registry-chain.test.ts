@@ -4,7 +4,12 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { RegistryClient } from "@zkpassport/registry"
 import type { SupportedChain } from "@zkpassport/utils"
-import { findRegistryChain, getBundleCertificateRoot, REGISTRY_CHAINS } from "./registry-chain"
+import {
+  findRegistryChain,
+  getBundleCertificateRoot,
+  REGISTRY_CHAINS,
+  unresolvedRegistryChainError,
+} from "./registry-chain"
 
 const fixture = JSON.parse(
   readFileSync(join(__dirname, "../test/fixtures/oprf-verify-request.json"), "utf8"),
@@ -90,6 +95,29 @@ describe("findRegistryChain", () => {
       { chain: "ethereum_sepolia", result: "invalid" },
       { chain: "aztec_testnet", result: "error", error: "timeout" },
     ])
+  })
+})
+
+describe("unresolvedRegistryChainError", () => {
+  it("says the root is unknown when every registry answered", () => {
+    const error = unresolvedRegistryChainError(
+      ROOT,
+      REGISTRY_CHAINS.map((chain) => ({ chain, result: "invalid" as const })),
+    )
+
+    assert.equal(error, `No registry accepts certificate root ${ROOT}`)
+  })
+
+  it("says the registries couldn't be read when any lookup failed, within a WebSocket close reason", () => {
+    const error = unresolvedRegistryChainError(ROOT, [
+      { chain: "ethereum", result: "error", error: "fetch failed" },
+      { chain: "aztec", result: "invalid" },
+      { chain: "ethereum_sepolia", result: "invalid" },
+      { chain: "aztec_testnet", result: "invalid" },
+    ])
+
+    assert.equal(error, `Could not read every registry for certificate root ${ROOT}`)
+    assert.ok(Buffer.byteLength(error) <= 123)
   })
 })
 

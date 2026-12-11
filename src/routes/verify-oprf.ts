@@ -9,7 +9,11 @@ import {
 import { VerificationTier, ZKPassport } from "@zkpassport/sdk"
 import { IGNORE_VALIDITY_SECONDS } from "../validity"
 import { verifyOprfAuthProof } from "../lib/oprf-auth-proof"
-import { findRegistryChain, getBundleCertificateRoot } from "../lib/registry-chain"
+import {
+  findRegistryChain,
+  getBundleCertificateRoot,
+  unresolvedRegistryChainError,
+} from "../lib/registry-chain"
 
 interface VerifyOprfRequest {
   blinded_unique_identifier: string
@@ -144,7 +148,7 @@ export async function verifyOprfRoute(fastify: FastifyInstance) {
           // An OPRF node relays this as a WebSocket close reason, which holds 123 bytes
           return reply.status(400).send({
             verified: false,
-            error: `No registry accepts certificate root ${certificateRoot}`,
+            error: unresolvedRegistryChainError(certificateRoot, checks),
           })
         }
         registryChain = chain
