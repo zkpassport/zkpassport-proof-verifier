@@ -98,6 +98,29 @@ describe("POST /verify", () => {
     assert.equal(res.json().verified, false)
   })
 
+  it("should pass the service's address policy to the SDK", async (t) => {
+    const verify = t.mock.method(ZKPassport.prototype, "verify", async () => ({
+      verified: true,
+      uniqueIdentifier: undefined,
+      uniqueIdentifierType: undefined,
+      queryResultErrors: undefined,
+    }))
+    await app.inject({
+      method: "POST",
+      url: "/verify",
+      payload: {
+        proofs,
+        originalQuery: facematchQuery,
+        queryResult: facematchQuery,
+        allowedVerificationMethods: [1],
+        allowedAddressVerificationMethods: [2, 300],
+      },
+    })
+    const options = verify.mock.calls[0]?.arguments[0]
+    assert.deepEqual(options?.allowedVerificationMethods, [1])
+    assert.deepEqual(options?.allowedAddressVerificationMethods, [2, 300])
+  })
+
   it("should return verified: true for valid proofs with a matching query", async () => {
     const request = loadModeFixture("verify-fast-request.json")
     const res = await app.inject({

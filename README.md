@@ -7,9 +7,10 @@ API service that verifies ZKPassport proofs server-side, so that services which 
 
 - `POST /verify` — verifies any ZKPassport proof bundle. This is what the SDK calls in
   `verifierMode: "api"` and, as a fallback, in `"auto"`.
-  Body: `{ proofs, originalQuery, queryResult, serviceConfig?, options?, oprfKeyId? }`, where
-  `serviceConfig` is `{ domain?, scope?, validityPeriodInSeconds?, devMode? }` and `options` is
-  `{ ignoreValidity? }`. Proofs are checked against `domain` and `scope`, so pass the values the
+  Body: `{ proofs, originalQuery, queryResult, serviceConfig?, options?, oprfKeyId?,
+  allowedVerificationMethods?, allowedAddressVerificationMethods? }`, where `serviceConfig` is
+  `{ domain?, scope?, validityPeriodInSeconds?, devMode? }`, `options` is `{ ignoreValidity? }`, and
+  the two policies are the tiers and schemes the service accepts for the ID and for an address. Proofs are checked against `domain` and `scope`, so pass the values the
   request was created with.
   Returns `{ verified, uniqueIdentifier?, uniqueIdentifierType?, ignoredValidity? }`, or 400
   with `{ verified: false, error, queryResultErrors? }` when the proof fails. A 503 with
