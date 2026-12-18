@@ -24,6 +24,8 @@ const verifyRequestSchema = z.object({
   oprfKeyId: z.string().optional(),
   // Tiers and/or exact schemes the service accepts; the SDK's default applies without it
   allowedVerificationMethods: z.array(z.number().int()).optional(),
+  // Tiers and/or exact schemes the service accepts for an address; the SDK uses the ID's without it
+  allowedAddressVerificationMethods: z.array(z.number().int()).optional(),
 })
 
 type VerifyResponse = Partial<VerificationResult> & {
@@ -93,6 +95,7 @@ export async function verifyRoute(fastify: FastifyInstance) {
         devMode: serviceConfig.devMode,
         oprfKeyId: body.oprfKeyId,
         allowedVerificationMethods: body.allowedVerificationMethods,
+        allowedAddressVerificationMethods: body.allowedAddressVerificationMethods,
         verifierMode: "local",
       })
 
